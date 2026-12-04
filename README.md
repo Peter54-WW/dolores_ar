@@ -39,6 +39,9 @@ Evidencia del ciclo TDD
 
 Las pruebas de test/ se escribieron antes que el código. Al correr flutter test con lib/ todavía vacía, nada compila.
 
+![](capturas/error_01_rojo_no_compila.png)
+
+
 2. Refactor: limpiar sin romper nada.
 
 flutter analyze señaló avisos de estilo. Se corrigieron y se volvió a analizar hasta dejar flutter analyze limpio.
