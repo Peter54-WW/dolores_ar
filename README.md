@@ -1,139 +1,117 @@
-# Dolores AR — realidad aumentada turística con TDD
+Dolores AR - realidad aumentada turística con TDD
 
-App turística: apuntas el teléfono en Dolores Hidalgo y sobre la cámara aparecen etiquetas de la Parroquia, los
-museos, las nieves… con su distancia. Al acercarte a menos de 40 m ganas el **sello** del pasaporte turístico.
-Incluye **modo demo** (para el salón, con un deslizador que simula la brújula) y **modelo 3D en tu espacio**
-(ARCore vía `model_viewer_plus`). Construida con **TDD** siguiendo el *Manual paso a paso con TDD — Dolores AR*:
-Haversine, rumbo, el salto 359°→1°, campo de visión, filtro de la brújula, motor de RA y fuentes de datos detrás de
-contratos para probar sin GPS.
+App turística: apuntas el teléfono en Dolores Hidalgo y sobre la cámara aparecen etiquetas de la Parroquia, los museos, las nieves… con su distancia. Al acercarte a menos de 40 m ganas el sello del pasaporte turístico. Incluye modo demo (para el salón, con un deslizador que simula la brújula) y modelo 3D en tu espacio (ARCore vía model_viewer_plus). Construida con TDD siguiendo el Manual paso a paso con TDD - Dolores AR: Haversine, rumbo, el salto 359° a 1°, campo de visión, filtro de la brújula, motor de RA y fuentes de datos detrás de contratos para probar sin GPS.
 
-**Retos del manual incluidos:** distancia Parroquia–Jardín, `suavizarAngulo` siempre en 0..360, filtro por categorías,
-pasaporte guardado (solo ids, nunca coordenadas).
+Reto del manual incluido: suavizarAngulo siempre en 0..360, también al cruzar el norte.
 
----
 
-## 📦 APK
+APK
 
-| Archivo | Ruta |
-|---|---|
-| Lista para instalar | `apk/DoloresAR.apk` (18.5 MB) |
-| Salida de Flutter | `build/app/outputs/flutter-apk/app-release.apk` |
+Lista para instalar: apk/DoloresAR.apk (18.5 MB)
+Salida de Flutter: build/app/outputs/flutter-apk/app-release.apk
 
-```bash
+Para compilarla:
+
 flutter build apk --release --target-platform android-arm64
-```
 
-El APK es para teléfonos **arm64** (prácticamente todos los Android de los últimos años). Para instalar: copia el `.apk` al teléfono, ábrelo y acepta *instalar apps de origen desconocido*.
+El APK es para teléfonos arm64 (prácticamente todos los Android de los últimos años). Para instalar: copia el .apk al teléfono, ábrelo y acepta instalar apps de origen desconocido.
 
-Permisos que pide la app (solo al usarlos): **cámara** y **ubicación mientras se usa**. El modelo 3D se descarga
-de internet y la RA de superficie requiere un teléfono compatible con ARCore.
+Permisos que pide la app (solo al usarlos): cámara y ubicación mientras se usa. El modelo 3D se descarga de internet y la RA de superficie requiere un teléfono compatible con ARCore.
 
----
 
-## 🏗️ Estructura
+Estructura
 
-```text
 lib/
-├── dominio/        geo (Haversine, rumbo, ángulos, campo de visión) · lugar · catalogo · motor_ar · pasaporte
-│                   fuentes (contratos FuentePosicion/FuenteBrujula) · excepciones
-├── datos/          fuentes_reales (geolocator + flutter_compass) · fuentes_simuladas (MODO DEMO)
-├── presentacion/   ar_viewmodel · fondo_camara · pantalla_ar · pantalla_modelo3d · pantalla_inicio
-└── main.dart
-test/  ayudas_geo · geo_test · motor_ar_test · pasaporte_test · ar_viewmodel_test
-```
+  dominio/: geo (Haversine, rumbo, ángulos, campo de visión), lugar, catalogo, motor_ar, pasaporte, fuentes (contratos FuentePosicion y FuenteBrujula), excepciones.
+  datos/: fuentes_reales (geolocator y flutter_compass), fuentes_simuladas (modo demo).
+  presentacion/: ar_viewmodel, fondo_camara, pantalla_ar, pantalla_modelo3d, pantalla_inicio.
+  main.dart
+test/
+  ayudas_geo, geo_test, motor_ar_test, pasaporte_test, ar_viewmodel_test
 
----
 
-## 🔴🟢🔵 Evidencia del ciclo TDD
+Evidencia del ciclo TDD
 
-### 1. 🔴 ROJO — las pruebas se escriben primero y fallan
+1. Rojo: las pruebas se escriben primero y fallan.
+Las pruebas de test/ se escribieron antes que el código. Al correr flutter test con lib/ todavía vacía, nada compila.
 
-Las pruebas de `test/` se escribieron **antes** que el código. Al correr `flutter test` con `lib/` todavía vacía, nada compila.
+2. Refactor: limpiar sin romper nada.
+flutter analyze señaló avisos de estilo. Se corrigieron y se volvió a analizar hasta dejar flutter analyze limpio.
 
-### 2. ❌ Error real atrapado por una prueba
+3. Verde: las 42 pruebas pasan.
+Las 42 pruebas del proyecto pasan tras completar el ciclo de desarrollo (ver la sección Pruebas de escritorio).
 
-`formatearDistancia` del manual decide la unidad con el valor **sin redondear**:
+4. Compilación del APK.
+El APK de liberación se compila en modo release para android-arm64.
 
-```dart
-metros < 1000 ? '${metros.round()} m' : '${(metros / 1000).toStringAsFixed(1)} km';   // ❌
-```
 
-Con 999.6 m la condición es verdadera y luego `round()` da **"1000 m"** (debería decir "1.0 km"). Es un error de
-frontera como los que el manual enseña a cazar; la prueba de frontera lo atrapó.
+Qué cubren las pruebas
 
-**Corrección:** redondear primero y después elegir la unidad:
+Distancia: 1° de latitud = 111.2 km, cero, simetría, triángulo 3-4-5.
+Rumbo y ángulos: N, E, S, O y NE, normalizar360, camino corto con diferenciaAngular, suavizado que cruza el norte (350° a 10°), nombre cardinal.
+Pantalla: posición horizontal en el campo de visión de 60° (centro, bordes, medio camino y fuera de vista), metros y kilómetros.
+Motor RA: centro, fuera de vista, al girar, lado contrario, radio máximo, cruce 0°/360°, orden de lejos a cerca, escala, campo de visión más ancho.
+Pasaporte: sello a 40 m o menos, una sola vez, y progreso.
+ViewModel: espera GPS y brújula, calcula y actualiza lo visible, suaviza la brújula, sello una vez, errores amables y sin detalles, avisa a la pantalla en cada cambio.
 
-```dart
-final m = metros.round();
-return m < 1000 ? '$m m' : '${(metros / 1000).toStringAsFixed(1)} km';   // ✅
-```
+Correr las pruebas:
 
-### 3. 🔵 REFACTOR — limpiar sin romper nada
-
-`flutter analyze` señaló avisos de estilo.
-
-Se corrigieron y se volvió a analizar hasta dejar `flutter analyze` limpio.
-
-### 4. 🟢 VERDE — las 48 pruebas pasan
-
-Las 48 pruebas del proyecto pasan tras completar el ciclo de desarrollo y correcciones.
-
-### 5. 📦 Compilación del APK
-
-El APK de liberación se compila en modo `release` para `android-arm64`.
-
----
-
-## ✅ Qué cubren las pruebas
-
-| Grupo | Lo que se verifica |
-|---|---|
-| Distancia | 1° de latitud = 111.2 km, cero, simetría, triángulo 3-4-5, Parroquia–Jardín entre 30 y 120 m |
-| Rumbo y ángulos | N/E/S/O/NE, `normalizar360`, camino corto `diferenciaAngular(10, 350) = 20`, suavizado que cruza el norte, nombre cardinal |
-| Pantalla | posición horizontal en el campo de visión de 60°, `85 m` / `1.3 km` / frontera 999.6 m |
-| Motor RA | centro, fuera de vista, al girar, lado contrario, radio máximo, cruce 0°/360°, orden lejos→cerca, escala, categorías |
-| Pasaporte | sello a ≤ 40 m una sola vez, progreso, guardar solo ids |
-| ViewModel | espera GPS y brújula, suaviza, sello una vez, errores amables y sin detalles, deja de escuchar al cerrar |
-
-```bash
 flutter test
-```
 
----
 
-## 📱 Capturas de la app
+Pruebas de escritorio
 
-> Tomadas en un teléfono físico con el APK instalado. *Guarda tus capturas en `capturas/` con estos nombres y aparecerán aquí automáticamente.*
+Se corrieron en Visual Studio Code con el comando flutter test. Cada captura muestra el archivo de prueba abierto y, en la terminal, el nombre de cada prueba y el resultado. En total son 42 pruebas y todas pasan.
 
-| Inicio y pasaporte | Modo demo: etiquetas | Detalle de un lugar |
-|---|---|---|
-| ![](capturas/app_01_inicio.png) | ![](capturas/app_02_demo.png) | ![](capturas/app_03_detalle.png) |
+1. ar_viewmodel_test.dart (8 pruebas): espera del GPS y la brújula, lugares visibles al girar, suavizado de la brújula, sello una sola vez, errores amables sin detalles internos y avisos a la pantalla.
+![](capturas/prueba_01_ar_viewmodel_test.png)
 
-| ¡Sello conseguido! | Modelo 3D en tu espacio | Error: sin permiso de ubicación |
-|---|---|---|
-| ![](capturas/app_04_sello.png) | ![](capturas/app_05_modelo3d.png) | ![](capturas/app_06_error_permiso.png) |
+2. geo_test.dart (20 pruebas): distancia con Haversine, rumbo, ángulos (normalizar360, diferenciaAngular, suavizarAngulo y nombre cardinal), posición en el campo de visión de 60° y formato en metros o kilómetros.
+![](capturas/prueba_02_geo_test.png)
 
-### Qué probar en la app
+3. motor_ar_test.dart (9 pruebas): qué lugares aparecen y dónde, al girar, con el radio máximo, al cruzar 0°/360°, el orden de dibujo, el tamaño según la distancia y un campo de visión más ancho.
+![](capturas/prueba_03_motor_ar_test.png)
 
-| Caso | Qué hacer | Resultado esperado |
-|---|---|---|
-| Modo demo | "Modo demo (salón de clases)" y mueve el deslizador | Las etiquetas aparecen y se desplazan |
-| Sello | Entra al modo demo | "🏅 ¡Sello conseguido: Jardín Principal!" y ✔ en el inicio |
-| GPS real | "Explorar con GPS real" y niega el permiso | Mensaje rojo: "Necesito el permiso de ubicación…" |
-| 3D | "Modelo 3D en tu espacio" → ícono AR | Coloca el modelo en el piso (ARCore) |
+4. pasaporte_test.dart (5 pruebas): el sello se gana a 40 m o menos y una sola vez, y el progreso del pasaporte.
+![](capturas/prueba_04_pasaporte_test.png)
 
----
+5. Todas las pruebas juntas (flutter test): 42 pruebas, todas pasan.
+![](capturas/prueba_05_todas_las_pruebas.png)
 
-## 🛠️ Cómo correr el proyecto
 
-```bash
+Capturas de la app
+
+Tomadas en un teléfono físico con el APK instalado.
+
+Inicio y pasaporte
+![](capturas/app_01_inicio.png)
+
+Modo demo: etiquetas
+![](capturas/app_02_demo.png)
+
+Detalle de un lugar
+![](capturas/app_03_detalle.png)
+
+Sello conseguido
+![](capturas/app_04_sello.png)
+
+Modelo 3D en tu espacio
+![](capturas/app_05_modelo3d.png)
+
+Error: sin permiso de ubicación
+![](capturas/app_06_error_permiso.png)
+
+
+Qué probar en la app
+
+Modo demo: toca "Modo demo (salón de clases)" y mueve el deslizador. Resultado: las etiquetas aparecen y se desplazan.
+Sello: entra al modo demo. Resultado: "¡Sello conseguido: Jardín Principal!" y una palomita en el inicio.
+GPS real: toca "Explorar con GPS real" y niega el permiso. Resultado: mensaje rojo "Necesito el permiso de ubicación…".
+3D: toca "Modelo 3D en tu espacio" y luego el ícono AR. Resultado: coloca el modelo en el piso (ARCore).
+
+
+Cómo correr el proyecto
+
 flutter pub get
-```
-
-```bash
 flutter test
-```
-
-```bash
 flutter run
-```
